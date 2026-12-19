@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context="ru.playsoftware.j2meloader.MainActivity">
 
+    <item android:id="@+id/dds_library" android:title="游戏目录" app:showAsAction="always" />
+    <item android:id="@+id/dds_choose" android:title="更换游戏目录" app:showAsAction="never" />
     <item
         android:id="@+id/action_search"
         android:title="@string/search"

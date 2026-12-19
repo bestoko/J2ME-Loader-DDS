@@ -63,6 +63,10 @@ public class MidletThread extends HandlerThread implements Handler.Callback {
 		handler.obtainMessage(INIT).sendToTarget();
 	}
 
+	static MIDlet runningMidlet() {
+		return instance == null ? null : instance.midlet;
+	}
+
 	static void create(MicroLoader microLoader, String mainClass) {
 		instance = new MidletThread(microLoader, mainClass);
 	}

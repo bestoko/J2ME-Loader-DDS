@@ -109,6 +109,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	private final ActivityResultLauncher<String> openFileLauncher = registerForActivityResult(
 			FileUtils.getFilePicker(),
 			this::onPickFileResult);
+	private final GameDirectory directory = new GameDirectory(this, uri -> onPickFileResult(java.util.Collections.singletonList(uri)));
 	private final AppsListAdapter adapter = new AppsListAdapter(this, this::openFolder);
 	private final List<AppFolder> folders = new ArrayList<>();
 	private Uri appUri;
@@ -682,7 +683,13 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	public boolean onMenuItemSelected(MenuItem item) {
 		FragmentActivity activity = requireActivity();
 		int itemId = item.getItemId();
-		if (itemId == android.R.id.home) {
+		if (itemId == R.id.dds_library) {
+			directory.open();
+			return true;
+		} else if (itemId == R.id.dds_choose) {
+			directory.choose();
+			return true;
+		} else if (itemId == android.R.id.home) {
 			if (folderId != 0) {
 				openFolder(null);
 				return true;
@@ -811,6 +818,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 
 	@Override
 	public void onDestroyView() {
+		directory.close();
 		if (actionMode != null) {
 			actionMode.finish();
 		}

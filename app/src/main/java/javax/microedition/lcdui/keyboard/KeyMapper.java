@@ -432,6 +432,8 @@ public class KeyMapper {
 		map.append(KeyEvent.KEYCODE_DPAD_RIGHT, KEY_RIGHT);
 		map.append(KeyEvent.KEYCODE_ENTER, KEY_FIRE);
 		map.append(KeyEvent.KEYCODE_DEL, KEY_CLEAR);
+		map.put(KeyEvent.KEYCODE_BUTTON_A, KEY_FIRE);
+		map.put(KeyEvent.KEYCODE_BUTTON_B, KEY_SOFT_RIGHT);
 		return map;
 	}
 }

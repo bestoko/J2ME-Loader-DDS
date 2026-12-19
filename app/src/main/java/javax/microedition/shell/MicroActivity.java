@@ -116,6 +116,7 @@ public class MicroActivity extends AppCompatActivity {
 	private int statusBarInset;
 	private int toolbarHeight;
 	private DdsPad pad;
+	private QuickState quickState;
 	private int menuKey;
 	private boolean keyphone;
 	private String appPath;
@@ -192,6 +193,7 @@ public class MicroActivity extends AppCompatActivity {
 			return;
 		}
 		pad = DdsPad.open(this);
+		quickState = new QuickState(this, new File(appPath));
 		if (pad != null) {
 			actionBarEnabled = false;
 			statusBarEnabled = false;
@@ -405,6 +407,10 @@ public class MicroActivity extends AppCompatActivity {
 		current = displayable;
 	}
 
+	public void highlightKey(int source, int key, boolean down) {
+		if (pad != null) pad.hardware(source, key, down);
+	}
+
 	public Displayable getCurrent() {
 		return current;
 	}
@@ -536,6 +542,9 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public boolean onPrepareOptionsMenu(Menu menu) {
+		boolean enabled = current instanceof Canvas && quickState != null && BuildConfig.FULL_EMULATOR;
+		menu.findItem(R.id.dds_save).setVisible(enabled);
+		menu.findItem(R.id.dds_load).setVisible(enabled).setEnabled(enabled && quickState.exists());
 		if (current instanceof Canvas) {
 			menu.setGroupVisible(R.id.action_group_canvas, true);
 			menu.findItem(R.id.action_submenu_vk).setVisible(ContextHolder.getVk() != null);
@@ -554,7 +563,10 @@ public class MicroActivity extends AppCompatActivity {
 	@Override
 	public boolean onOptionsItemSelected(@NonNull MenuItem item) {
 		int id = item.getItemId();
-		if (id == R.id.action_exit_midlet) {
+		if (id == R.id.dds_save || id == R.id.dds_load) {
+			if (current instanceof Canvas game) quickState.request(game, id == R.id.dds_load);
+			return true;
+		} else if (id == R.id.action_exit_midlet) {
 			showExitConfirmation();
 		} else if (id == R.id.action_save_log) {
 			saveLog();

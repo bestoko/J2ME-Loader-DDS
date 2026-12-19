@@ -318,8 +318,14 @@ public abstract class Canvas extends Displayable {
 		return true;
 	}
 
+	private void highlightKey(int source, int key, boolean down) {
+		MicroActivity host = ContextHolder.getActivity();
+		if (key != 0 && host != null && host.getCurrent() == this) host.highlightKey(source, key, down);
+	}
+
 	private void postGamepadKey(int androidKeyCode, boolean pressed) {
 		int keyCode = KeyMapper.convertAndroidKeyCode(androidKeyCode);
+		highlightKey(androidKeyCode, keyCode, pressed);
 		if (keyCode == 0) {
 			return;
 		}
@@ -653,6 +659,20 @@ public abstract class Canvas extends Displayable {
 
 	protected abstract void paint(Graphics g);
 
+	private final java.util.concurrent.atomic.AtomicReference<Runnable> frameAction =
+			new java.util.concurrent.atomic.AtomicReference<>();
+
+	public final void atNextFrame(Runnable action) {
+		frameAction.set(action);
+		repaint();
+	}
+
+	public final void runFrameAction() {
+		if (frameAction.get() == null) return;
+		Runnable action = frameAction.getAndSet(null);
+		if (action != null) action.run();
+	}
+
 	public final void repaint() {
 		repaint(0, 0, width, height);
 	}
@@ -680,6 +700,7 @@ public abstract class Canvas extends Displayable {
 
 	// GameCanvas
 	protected void flushBuffer(Image image, int x, int y, int width, int height) {
+		runFrameAction();
 		limitFps();
 		if (width <= 0 || height <= 0 ||
 				x + width < 0 || y + height < 0 ||
@@ -698,6 +719,7 @@ public abstract class Canvas extends Displayable {
 
 	// ExtendedImage
 	public void flushBuffer(Image image, int x, int y) {
+		runFrameAction();
 		limitFps();
 		synchronized (bufferLock) {
 			image.copyTo(offscreenCopy, x, y);
@@ -981,6 +1003,7 @@ public abstract class Canvas extends Displayable {
 			Graphics g = offscreen.getSingleGraphics();
 			g.reset(l, t, r, b);
 			try {
+				if (!(Canvas.this instanceof javax.microedition.lcdui.game.GameCanvas)) runFrameAction();
 				paint(g);
 			} catch (Throwable e) {
 				Log.e(TAG, "Error in paint()", e);
@@ -1079,7 +1102,9 @@ public abstract class Canvas extends Displayable {
 		}
 
 		public boolean onKeyDown(int keyCode, KeyEvent event) {
+			int physical = keyCode;
 			keyCode = KeyMapper.convertAndroidKeyCode(keyCode, event);
+			if (event.getRepeatCount() == 0) highlightKey(physical, keyCode, true);
 			if (keyCode == 0) {
 				return false;
 			}
@@ -1097,6 +1122,7 @@ public abstract class Canvas extends Displayable {
 
 		public boolean onKeyUp(int keyCode, KeyEvent event) {
 			int midpKeyCode = KeyMapper.convertAndroidKeyCode(keyCode, event);
+			highlightKey(keyCode, midpKeyCode, false);
 			if (midpKeyCode == 0) {
 				return false;
 			}

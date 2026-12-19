@@ -124,13 +124,25 @@ final class DdsPad extends Presentation {
 		}
 	}
 
+	void hardware(int source, int key, boolean pressed) {
+		if (pressed) board.hardware.put(source, key);
+		else board.hardware.delete(source);
+		board.invalidate();
+	}
+
 	void releaseAll() {
+		board.hardware.clear();
+		releaseTouch();
+	}
+
+	private void releaseTouch() {
 		while (!held.isEmpty()) release(held.keySet().iterator().next());
 		board.pointers.clear();
 		board.invalidate();
 	}
 
 	private final class Board extends View {
+		private final SparseIntArray hardware = new SparseIntArray();
 		private final SparseIntArray pointers = new SparseIntArray();
 		private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 		private final RectF box = new RectF();
@@ -180,7 +192,7 @@ final class DdsPad extends Presentation {
 
 		@Override public boolean onTouchEvent(MotionEvent e) {
 			int action = e.getActionMasked();
-			if (action == MotionEvent.ACTION_CANCEL) releaseAll();
+			if (action == MotionEvent.ACTION_CANCEL) releaseTouch();
 			else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
 				change(e.getPointerId(e.getActionIndex()), 0);
 			else for (int i = 0; i < e.getPointerCount(); i++) {
@@ -201,7 +213,7 @@ final class DdsPad extends Presentation {
 		private void button(android.graphics.Canvas c, int key, float x, float y, float w, float h,
 				String text, String hint, int size) {
 			int[] colors = COLORS[theme];
-			boolean active = pointers.indexOfValue(key) >= 0;
+			boolean active = pointers.indexOfValue(key) >= 0 || hardware.indexOfValue(key) >= 0;
 			float radius = (key == 0 || key == KEY_FIRE) ? w/2 : 22;
 			box.set(x,y,x+w,y+h);
 			p.setColor(colors[3]);
@@ -229,7 +241,7 @@ final class DdsPad extends Presentation {
 			for (int i=0;i<4;i++) {
 				double a = i*Math.PI/2;
 				float x = 480+(float)Math.sin(a)*100, y = 157-(float)Math.cos(a)*100;
-				boolean down = pointers.indexOfValue(directions[i]) >= 0;
+				boolean down = pointers.indexOfValue(directions[i]) >= 0 || hardware.indexOfValue(directions[i]) >= 0;
 				if (down) {
 					p.setColor(colors[5]);
 					c.drawCircle(x,y,37,p);
