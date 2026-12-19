@@ -7,8 +7,8 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.hardware.display.DisplayManager;
-import android.os.Build;
+import ru.playsoftware.j2meloader.DdsPanel;
+import android.widget.FrameLayout;
 import android.os.Bundle;
 import android.util.SparseIntArray;
 import android.view.Display;
@@ -27,6 +27,8 @@ final class DdsPad extends Presentation {
 	private final SharedPreferences prefs;
 	private final Map<Integer, Held> held = new LinkedHashMap<>();
 	private Board board;
+	private FrameLayout pages;
+	private DdsPanel tools;
 	private static final int MENU = 100, THEME = 101;
 	private static final int[][] COLORS = {
 		{0xff0e111b, 0xff292f41, 0xff171b29, 0xff49516a, 0xffeff3ff, 0xff77e5db},
@@ -37,22 +39,15 @@ final class DdsPad extends Presentation {
 	private int theme;
 
 	static DdsPad open(MicroActivity host) {
-		if (!"RG DDS".equalsIgnoreCase(Build.MODEL)) return null;
-		DisplayManager dm = (DisplayManager) host.getSystemService(Context.DISPLAY_SERVICE);
-		for (Display d : dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
-			android.graphics.Point size = new android.graphics.Point();
-			d.getRealSize(size);
-			if (size.x != 960 || size.y != 720 || host.getWindowManager().getDefaultDisplay().getDisplayId() != 0)
-				continue;
-			DdsPad pad = new DdsPad(host, d);
-			try {
-				pad.show();
-				return pad;
-			} catch (WindowManager.InvalidDisplayException ignored) {
-				return null;
-			}
+		Display display = DdsPanel.lowerDisplay(host);
+		if (display == null) return null;
+		DdsPad pad = new DdsPad(host, display);
+		try {
+			pad.show();
+			return pad;
+		} catch (WindowManager.InvalidDisplayException ignored) {
+			return null;
 		}
-		return null;
 	}
 
 	private DdsPad(MicroActivity host, Display display) {
@@ -64,11 +59,30 @@ final class DdsPad extends Presentation {
 
 	@Override protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-		getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
-				View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+		DdsPanel.prepare(this);
+		pages = new FrameLayout(getContext());
 		board = new Board(getContext());
-		setContentView(board);
+		pages.addView(board);
+		setContentView(pages);
+	}
+
+	boolean showingTools() { return tools != null; }
+
+	void keyboard() {
+		if (tools == null) return;
+		pages.removeView(tools);
+		tools = null;
+		board.setVisibility(View.VISIBLE);
+	}
+
+	DdsPanel tools(String name) {
+		releaseTouch();
+		tools = new DdsPanel(getContext(), host, name, "游戏工具", theme);
+		board.setVisibility(View.GONE);
+		pages.addView(tools);
+		tools.setAlpha(0f);
+		tools.animate().alpha(1f).setDuration(130).start();
+		return tools;
 	}
 
 	void pausePad() {
@@ -102,12 +116,19 @@ final class DdsPad extends Presentation {
 		}
 	}
 
+	void nextTheme() {
+		theme = (theme + 1) % THEMES.length;
+		prefs.edit().putInt("theme", theme).apply();
+		board.invalidate();
+	}
+
 	private void press(int key) {
 		if (key == MENU) {
-			host.openOptionsMenu();
+			board.post(() -> {
+				if (host.hasWindowFocus() && !showingTools()) host.openOptionsMenu();
+			});
 		} else if (key == THEME) {
-			theme = (theme + 1) % THEMES.length;
-			prefs.edit().putInt("theme", theme).apply();
+			nextTheme();
 		} else if (host.getCurrent() instanceof Canvas game) {
 			Held h = new Held(game, key);
 			held.put(key, h);
@@ -234,7 +255,7 @@ final class DdsPad extends Presentation {
 			c.drawColor(colors[0]);
 			button(c,KEY_SOFT_LEFT,18,18,292,123,"左软键","",32);
 			button(c,KEY_SOFT_RIGHT,650,18,292,123,"右软键","",32);
-			button(c,MENU,18,155,292,141,"菜单","",32);
+			button(c,MENU,18,155,292,141,"功能页","存档  ·  工具",30);
 			button(c,KEY_CLEAR,650,155,137,141,"清除","",30);
 			button(c,THEME,801,155,141,141,"主题",THEMES[theme],29);
 			button(c,0,338,15,284,284,"","",1);

@@ -31,6 +31,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import ru.playsoftware.j2meloader.DdsSidebar;
+import ru.playsoftware.j2meloader.DdsPanel;
+import android.app.Presentation;
+import android.view.Display;
+import android.view.WindowManager;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDiskIOException;
 import android.graphics.Bitmap;
@@ -112,6 +116,9 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 			this::onPickFileResult);
 	private Menu actions;
 	private DdsSidebar sidebar;
+	private Presentation lower;
+	private DdsPanel panel;
+	private int gameCount;
 	private final GameDirectory directory = new GameDirectory(this, uri -> onPickFileResult(java.util.Collections.singletonList(uri)));
 	private final AppsListAdapter adapter = new AppsListAdapter(this, this::openFolder);
 	private final List<AppFolder> folders = new ArrayList<>();
@@ -168,11 +175,80 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 				actionMode = null;
 			}
 			adapter.stopSelection();
+			showControls();
 			if (binding != null) {
 				binding.floatingActionButton.show();
 			}
 		}
 	};
+
+	private String libraryDetail() {
+		return "已安装 " + gameCount + " 款游戏";
+	}
+
+	@Override public void onResume() {
+		super.onResume();
+		Display display = DdsPanel.lowerDisplay(requireActivity());
+		if (display == null) return;
+		Presentation screen = new Presentation(requireActivity(), display);
+		DdsPanel.prepare(screen);
+		lower = screen;
+		screen.setOnDismissListener(d -> {
+			if (lower == screen) {
+				lower = null;
+				panel = null;
+				if (isAdded()) updateActionBar();
+			}
+		});
+		try {
+			screen.show();
+			showControls();
+			updateActionBar();
+		} catch (WindowManager.InvalidDisplayException ignored) {
+			lower = null;
+			panel = null;
+		}
+	}
+
+	@Override public void onPause() {
+		if (lower != null) lower.dismiss();
+		lower = null;
+		panel = null;
+		super.onPause();
+	}
+
+	private void invoke(int id) {
+		if (actions == null) return;
+		MenuItem item = actions.findItem(id);
+		if (item != null) onMenuItemSelected(item);
+	}
+
+	private void showControls() {
+		if (lower == null || binding == null) return;
+		panel = new DdsPanel(lower.getContext(), requireActivity(), "游戏库", libraryDetail(), 0);
+		panel.headerAction(R.drawable.dds_exit, "退出应用", true, () -> invoke(R.id.action_exit_app));
+		panel.line(1.18f);
+		panel.card(R.drawable.ic_setting_import, "导入整个目录", directory.label(), 2, true, directory::open);
+		panel.item(R.drawable.ic_folder, "更换目录", directory::choose);
+		panel.item(R.drawable.ic_add_white, "安装文件", () -> binding.floatingActionButton.performClick());
+		panel.line(1);
+		panel.item(R.drawable.ic_action_select, actionMode == null ? "多选游戏" : "结束多选", () -> {
+			if (adapter.hasApps() && actionMode == null) {
+				invoke(R.id.action_select);
+				showControls();
+			}
+			else if (actionMode != null) actionMode.finish();
+		});
+		panel.item(R.drawable.ic_add_preset, "新建文件夹", folderId == 0 ? () -> invoke(R.id.action_new_folder) : null);
+		panel.item(R.drawable.ic_action_sort, "游戏排序", () -> invoke(R.id.action_sort));
+		panel.item(R.drawable.ic_baseline_tune_24, "模拟器设置", () -> invoke(R.id.action_settings));
+		panel.line(1);
+		panel.item(R.drawable.ic_list, "配置方案", () -> invoke(R.id.action_profiles));
+		panel.item(R.drawable.ic_setting_message, "使用帮助", () -> invoke(R.id.action_help));
+		panel.item(R.drawable.ic_setting_export, "保存日志", () -> invoke(R.id.action_save_log));
+		panel.item(R.drawable.dds_info, "关于模拟器", () -> invoke(R.id.action_about));
+		lower.setContentView(panel);
+	}
 
 	public static AppsListFragment newInstance(Uri data) {
 		AppsListFragment fragment = new AppsListFragment();
@@ -567,6 +643,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 			searchView.setIconified(true);
 		}
 		adapter.setFolderId(id);
+		showControls();
 		adapter.getFilter().filter(null);
 		updateActionBar();
 	}
@@ -591,6 +668,10 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		}
 		if (folder == null) {
 			actionBar.setTitle(R.string.app_name);
+			if (lower != null) {
+				actionBar.setDisplayHomeAsUpEnabled(false);
+				return;
+			}
 			actionBar.setDisplayHomeAsUpEnabled(true);
 			actionBar.setHomeAsUpIndicator(R.drawable.dds_menu);
 			actionBar.setHomeActionContentDescription("打开游戏库菜单");
@@ -802,6 +883,8 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 
 	private void onAppsUpdated(List<AppItem> items) {
 		adapter.setApps(items);
+		gameCount = items.size();
+		if (panel != null) panel.detail(libraryDetail());
 		if (appUri != null) {
 			InstallerDialog.newInstance(appUri).show(getParentFragmentManager(), "installer");
 			appUri = null;
@@ -815,6 +898,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		if (folderId != 0 && getFolder(folderId) == null) {
 			folderId = 0;
 			adapter.setFolderId(0);
+			showControls();
 		}
 		updateActionBar();
 	}
@@ -851,6 +935,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	public void onDestroyView() {
 		directory.close();
 		if (sidebar != null) sidebar.dismiss();
+		if (lower != null) lower.dismiss();
 		actions = null;
 		if (actionMode != null) {
 			actionMode.finish();

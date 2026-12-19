@@ -37,6 +37,11 @@ final class QuickState {
 
 	boolean exists() { return slot.getBaseFile().isFile(); }
 
+	String summary() {
+		return exists() ? new java.text.SimpleDateFormat("MM-dd  HH:mm", Locale.CHINA)
+				.format(new Date(slot.getBaseFile().lastModified())) : "暂无存档";
+	}
+
 	void request(Canvas game, boolean load) {
 		if (busy) return;
 		if (!exists() && !load) {

@@ -64,6 +64,13 @@ final class GameDirectory {
 		return value == null ? null : Uri.parse(value);
 	}
 
+	String label() {
+		Uri root = tree();
+		if (root == null) return "选择 JAR 目录";
+		String folder = DocumentsContract.getTreeDocumentId(root);
+		return folder.substring(folder.indexOf(':') + 1);
+	}
+
 	void choose() {
 		Uri root = tree();
 		if (root != null) root = DocumentsContract.buildDocumentUriUsingTree(root, DocumentsContract.getTreeDocumentId(root));

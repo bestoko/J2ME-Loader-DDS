@@ -29,7 +29,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Color;
-import ru.playsoftware.j2meloader.DdsSidebar;
+import ru.playsoftware.j2meloader.DdsPanel;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -117,7 +117,6 @@ public class MicroActivity extends AppCompatActivity {
 	private int statusBarInset;
 	private int toolbarHeight;
 	private DdsPad pad;
-	private DdsSidebar sidebar;
 	private QuickState quickState;
 	private int menuKey;
 	private boolean keyphone;
@@ -478,24 +477,35 @@ public class MicroActivity extends AppCompatActivity {
 	@Override
 	public void openOptionsMenu() {
 		if (pad != null && current instanceof Canvas game) {
-			if (sidebar != null && sidebar.isShowing()) {
-				sidebar.dismiss();
+			if (pad.showingTools()) {
+				pad.keyboard();
 				return;
 			}
-			pad.releaseAll();
-			sidebar = new DdsSidebar(this, "正在游玩", appName);
-			sidebar.item(R.drawable.dds_play, "返回游戏", () -> {});
-			sidebar.group("游戏进度");
-			sidebar.item(R.drawable.dds_save, "即时存档（实验）", () -> quickState.request(game, false));
-			sidebar.item(R.drawable.ic_setting_backup, "即时读档", quickState.exists() ? () -> quickState.request(game, true) : null);
-			sidebar.group("游戏工具");
-			sidebar.item(R.drawable.ic_action_screenshot, "截取画面", this::takeScreenshot);
-			sidebar.item(R.drawable.ic_baseline_tune_24, "帧率限制", this::showLimitFpsDialog);
-			sidebar.item(R.drawable.ic_action_keyboard, "系统键盘", () -> inputMethodManager.toggleSoftInputFromWindow(
+			DdsPanel panel = pad.tools(appName);
+			panel.headerAction(R.drawable.dds_exit, "退出游戏", true, this::showExitConfirmation);
+			panel.line(1.2f);
+			panel.card(R.drawable.dds_save, "即时存档", "实验功能", 1, false, () -> {
+				pad.keyboard();
+				quickState.request(game, false);
+			});
+			panel.card(R.drawable.ic_setting_backup, "即时读档", quickState.summary(), 1, false,
+					quickState.exists() ? () -> {
+						pad.keyboard();
+						quickState.request(game, true);
+					} : null);
+			panel.line(1);
+			panel.item(R.drawable.ic_action_screenshot, "截取画面", this::takeScreenshot);
+			panel.item(R.drawable.ic_baseline_tune_24, "帧率限制", this::showLimitFpsDialog);
+			panel.item(R.drawable.ic_action_keyboard, "系统键盘", () -> inputMethodManager.toggleSoftInputFromWindow(
 					binding.displayableContainer.getWindowToken(), InputMethodManager.SHOW_FORCED, 0));
-			sidebar.item(R.drawable.ic_setting_export, "保存日志", this::saveLog);
-			sidebar.item(R.drawable.dds_exit, "退出游戏", this::showExitConfirmation);
-			sidebar.show();
+			panel.item(R.drawable.ic_setting_export, "保存日志", this::saveLog);
+			panel.line(.92f);
+			panel.card(R.drawable.ic_action_keyboard, "返回触摸键盘", null, 2, true, pad::keyboard);
+			panel.item(R.drawable.ic_setting_theme, "切换主题", () -> {
+				pad.nextTheme();
+				pad.keyboard();
+				openOptionsMenu();
+			});
 			return;
 		}
 		if (!actionBarEnabled && current instanceof Canvas) {
@@ -798,7 +808,7 @@ public class MicroActivity extends AppCompatActivity {
 
 		@Override
 		public void process() {
-			if (sidebar != null) sidebar.dismiss();
+			if (pad != null) pad.keyboard();
 			closeOptionsMenu();
 			if (pad != null) pad.releaseAll();
 			if (current != null) {
@@ -845,7 +855,6 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
-		if (sidebar != null) sidebar.dismiss();
 		if (pad != null) pad.dismiss();
 		// Stop the MIDlet thread explicitly (fixes stuck audio)
 		MidletThread.destroyApp();
