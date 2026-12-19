@@ -40,10 +40,10 @@
     <string name="midlet_version"><b>版本：</b></string>
     <string name="converting_wait">正在安装...</string>
     <string name="install">安装</string>
-    <string name="install_done">应用程序安装成功！</string>
+    <string name="install_done">游戏安装成功</string>
     <string name="install_jar_non_matched_jad">这个应用程序不同于 JAD 中描述的应用程序。\n忽略 JAD 并安装吗？</string>
     <string name="install_jar_needed">选择 JAR 文件</string>
-    <string name="install_multiple_progress">正在安装 %2$d 中的第 %1$d 个……</string>
+    <string name="install_multiple_progress">正在处理 %1$d / %2$d</string>
     <string name="install_multiple_done">已安装: %1$d</string>
     <string name="install_multiple_failed">失败：%1$d</string>
     <string name="install_multiple_more">… 和另外 %1$d 个</string>
@@ -124,7 +124,7 @@
     <string name="PREF_LAYOUT">布局</string>
     <string name="PREF_SHADER_FILTER">着色器：</string>
     <string name="browse">浏览</string>
-    <string name="shaders">Shaders</string>
+    <string name="shaders">着色器</string>
     <string name="soundbanks">声音库</string>
     <string name="delete_file_title">删除文件？</string>
     <string name="delete_file_message">你确定要删除“%1$s”吗？</string>
@@ -202,7 +202,7 @@
     <string name="pref_button_shape_oval">椭圆形</string>
     <string name="pref_button_shape_rect">矩形</string>
     <string name="pref_button_shape_round">圆角矩形</string>
-    <string name="pref_app_sort_title">应用排序</string>
+    <string name="pref_app_sort_title">游戏排序</string>
     <string name="pref_app_sort_name">名称</string>
     <string name="pref_app_sort_date">日期</string>
     <string name="pref_app_sort_vendor">厂商</string>
@@ -251,4 +251,19 @@
     <string name="alert_rewrite_profile">名为“%1$s”的配置文件已存在。\n你想覆盖它吗？</string>
     <string name="msg_no_matches">\"%1$s \"没有匹配</string>
     <string name="msg_unsupported_soundbank">不支持的声音库，使用默认库！</string>
+    <string name="action_context_move">移动到文件夹</string>
+    <string name="action_select">多选</string>
+    <string name="action_select_all">全选</string>
+    <string name="action_new_folder">新建文件夹</string>
+    <string name="applist_folder_root">根目录</string>
+    <string name="applist_folder_label">文件夹</string>
+    <string name="applist_message_delete_folder">删除文件夹“%1$s”？其中的游戏将移到根目录。</string>
+    <string name="applist_error_no_folders">请先创建文件夹</string>
+    <string name="applist_message_delete_selected">确定删除选中的 %d 款游戏？</string>
+    <string name="backup_import_unsupported">不支持此版本的备份</string>
+    <string name="backup_import_db_corrupt">备份中的游戏数据已损坏，无法恢复</string>
+    <string name="pref_keyphone_title">按键手机模式</string>
+    <string name="pref_keyphone_summary">将菜单键和返回键用作左右软键</string>
+    <string name="dds_audio">音频设置</string>
+    <string name="dds_soundbank">音色库</string>
 </resources>

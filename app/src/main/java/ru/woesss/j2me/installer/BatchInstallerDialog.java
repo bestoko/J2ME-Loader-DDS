@@ -57,10 +57,23 @@ public class BatchInstallerDialog extends DialogFragment {
 	private static final int MAX_FAILED_LIST_SIZE = 10;
 
 	private final CompositeDisposable compositeDisposable = new CompositeDisposable();
-	private final List<Uri> uriQueue = new ArrayList<>();
+	private final java.util.LinkedList<Uri> uriQueue = new java.util.LinkedList<>();
 	private final List<String> failedNames = new ArrayList<>();
 	private final Map<Uri, String> uriNames = new HashMap<>();
+	private boolean directory;
+	private boolean stop;
+	private int skipped;
 	private boolean started;
+
+	// Keep thousands of document URIs out of the activity saved-state Binder transaction.
+	public static BatchInstallerDialog fromDirectory(Map<Uri, String> sources) {
+		BatchInstallerDialog fragment = new BatchInstallerDialog();
+		fragment.directory = true;
+		fragment.uriQueue.addAll(sources.keySet());
+		fragment.uriNames.putAll(sources);
+		fragment.setCancelable(false);
+		return fragment;
+	}
 	private boolean jarAttempted;
 	private int total;
 	private int processed;
@@ -105,7 +118,7 @@ public class BatchInstallerDialog extends DialogFragment {
 		mDialog = new AlertDialog.Builder(requireActivity(), getTheme())
 				.setIcon(R.mipmap.ic_launcher)
 				.setView(binding.getRoot())
-				.setTitle("MIDlet installer")
+				.setTitle(directory ? "导入游戏" : "批量安装游戏")
 				.setMessage("")
 				.setCancelable(false)
 				.setNegativeButton(android.R.string.cancel, null)
@@ -134,6 +147,21 @@ public class BatchInstallerDialog extends DialogFragment {
 		}
 		started = true;
 		btnClose = mDialog.getButton(DialogInterface.BUTTON_NEGATIVE);
+		if (directory) {
+			total = uriQueue.size();
+			btnClose.setText("停止导入");
+			btnClose.setOnClickListener(v -> {
+				stop = true;
+				btnClose.setEnabled(false);
+				btnClose.setText("正在停止…");
+			});
+			nextFile();
+			return;
+		}
+		if (getArguments() == null) {
+			dismissAllowingStateLoss();
+			return;
+		}
 		btnClose.setVisibility(View.GONE);
 		btnClose.setOnClickListener(v -> dismiss());
 		ArrayList<Uri> uris = requireArguments().getParcelableArrayList(ARG_URIS);
@@ -154,14 +182,22 @@ public class BatchInstallerDialog extends DialogFragment {
 	}
 
 	private void nextFile() {
-		if (uriQueue.isEmpty()) {
+		if (!isAdded() || binding == null) return;
+		if (directory && installer != null) installer.clearCache();
+		if (stop || uriQueue.isEmpty()) {
 			onFinished();
 			return;
 		}
-		if (installer != null) {
+		if (!directory && installer != null) {
 			installer.clearCache();
 		}
 		Uri uri = uriQueue.remove(0);
+		if (directory && requireContext().getFilesDir().getUsableSpace() < 256L * 1024 * 1024) {
+			stop = true;
+			onFinished();
+			mDialog.setTitle("剩余空间不足，导入已停止");
+			return;
+		}
 		processed++;
 		jarAttempted = false;
 		currentSourceName = uriNames.get(uri);
@@ -174,15 +210,16 @@ public class BatchInstallerDialog extends DialogFragment {
 				.subscribeOn(Schedulers.computation())
 				.observeOn(AndroidSchedulers.mainThread())
 				.subscribe(this::onProgress, this::onError);
+		compositeDisposable.clear();
 		compositeDisposable.add(disposable);
 	}
 
 	private void onProgress(@NonNull Integer status) {
-		if (!isAdded()) {
+		if (!isAdded() || binding == null) {
 			return;
 		}
 		Descriptor nd = installer.getNewDescriptor();
-		if (nd != null) {
+		if (nd != null && !directory) {
 			mDialog.setMessage(nd.getInfo(requireActivity()));
 		}
 		switch (status) {
@@ -191,13 +228,19 @@ public class BatchInstallerDialog extends DialogFragment {
 				nextFile();
 				return;
 			case AppInstaller.STATUS_NEW:
+				if (directory && installer.getJar() == null) failCurrentFile();
+				else convert();
+				return;
 			case AppInstaller.STATUS_OLDEST:
 			case AppInstaller.STATUS_EQUAL:
 			case AppInstaller.STATUS_NEWEST:
-				convert();
+				if (directory) {
+					skipped++;
+					nextFile();
+				} else convert();
 				return;
 			default:
-				if ((status == AppInstaller.STATUS_NEED_JAD || status == AppInstaller.STATUS_UNMATCHED)
+				if (!directory && (status == AppInstaller.STATUS_NEED_JAD || status == AppInstaller.STATUS_UNMATCHED)
 						&& installFromSelectedJar()) {
 					return;
 				}
@@ -221,6 +264,7 @@ public class BatchInstallerDialog extends DialogFragment {
 				.subscribeOn(Schedulers.computation())
 				.observeOn(AndroidSchedulers.mainThread())
 				.subscribe(this::onProgress, this::onError);
+		compositeDisposable.clear();
 		compositeDisposable.add(disposable);
 		return true;
 	}
@@ -265,12 +309,13 @@ public class BatchInstallerDialog extends DialogFragment {
 			info.append(getString(R.string.warn_install_from_net));
 			mDialog.setMessage(info);
 		}
-		binding.installationStatus.setText(R.string.converting_wait);
+		if (!directory) binding.installationStatus.setText(R.string.converting_wait);
 		showProgress();
 		Disposable disposable = Single.create(installer::install)
 				.subscribeOn(Schedulers.computation())
 				.observeOn(AndroidSchedulers.mainThread())
 				.subscribe(this::onProgress, this::onError);
+		compositeDisposable.clear();
 		compositeDisposable.add(disposable);
 	}
 
@@ -284,7 +329,7 @@ public class BatchInstallerDialog extends DialogFragment {
 	private void addFailedName() {
 		String name = currentSourceName;
 		Descriptor nd = installer.getNewDescriptor();
-		if (nd != null && nd.getName() != null && !nd.getName().isEmpty()) {
+		if (!directory && nd != null && nd.getName() != null && !nd.getName().isEmpty()) {
 			name = nd.getName();
 		}
 		failedNames.add(name);
@@ -294,7 +339,7 @@ public class BatchInstallerDialog extends DialogFragment {
 		e.printStackTrace();
 		installer.deleteTemp();
 		installer.clearCache();
-		if (!isAdded()) {
+		if (!isAdded() || binding == null) {
 			return;
 		}
 		addFailedName();
@@ -304,6 +349,13 @@ public class BatchInstallerDialog extends DialogFragment {
 	private void onFinished() {
 		SpannableStringBuilder message = new SpannableStringBuilder(
 				getString(R.string.install_multiple_done, installed));
+		if (directory) {
+			mDialog.setTitle(stop ? "导入已停止" : "导入完成");
+			message = new SpannableStringBuilder("已导入 " + installed + " 款　跳过 " + skipped + " 款");
+			if (stop) message.append("\n尚未处理 " + (total - processed) + " 个文件");
+			btnClose.setEnabled(true);
+			btnClose.setOnClickListener(v -> dismissAllowingStateLoss());
+		}
 		if (!failedNames.isEmpty()) {
 			message.append('\n');
 			message.append(getString(R.string.install_multiple_failed, failedNames.size()));

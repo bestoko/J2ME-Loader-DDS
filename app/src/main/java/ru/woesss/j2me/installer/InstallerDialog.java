@@ -114,7 +114,7 @@ public class InstallerDialog extends DialogFragment {
 		mDialog = new AlertDialog.Builder(requireActivity(), getTheme())
 				.setIcon(R.mipmap.ic_launcher)
 				.setView(binding.getRoot())
-				.setTitle("MIDlet installer")
+				.setTitle("安装游戏")
 				.setMessage("")
 				.setCancelable(false)
 				.setPositiveButton(R.string.install, null)

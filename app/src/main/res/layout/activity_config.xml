@@ -980,7 +980,7 @@
             <TextView
                 android:id="@+id/audio_config_title"
                 style="@style/ConfigTitleTextStyle"
-                android:text="Audio"
+                android:text="@string/dds_audio"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
@@ -998,7 +998,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:gravity="center_vertical"
-                    android:text="Soundbank:"
+                    android:text="@string/dds_soundbank"
                     android:textAppearance="?android:attr/textAppearanceSmall"
                     android:textColor="?attr/textColorSecondary"
                     android:textSize="15sp" />

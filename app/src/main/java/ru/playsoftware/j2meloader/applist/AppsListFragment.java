@@ -30,6 +30,7 @@ import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import ru.playsoftware.j2meloader.DdsSidebar;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDiskIOException;
 import android.graphics.Bitmap;
@@ -109,6 +110,8 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	private final ActivityResultLauncher<String> openFileLauncher = registerForActivityResult(
 			FileUtils.getFilePicker(),
 			this::onPickFileResult);
+	private Menu actions;
+	private DdsSidebar sidebar;
 	private final GameDirectory directory = new GameDirectory(this, uri -> onPickFileResult(java.util.Collections.singletonList(uri)));
 	private final AppsListAdapter adapter = new AppsListAdapter(this, this::openFolder);
 	private final List<AppFolder> folders = new ArrayList<>();
@@ -588,8 +591,12 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		}
 		if (folder == null) {
 			actionBar.setTitle(R.string.app_name);
-			actionBar.setDisplayHomeAsUpEnabled(false);
+			actionBar.setDisplayHomeAsUpEnabled(true);
+			actionBar.setHomeAsUpIndicator(R.drawable.dds_menu);
+			actionBar.setHomeActionContentDescription("打开游戏库菜单");
 		} else {
+			actionBar.setHomeAsUpIndicator(null);
+			actionBar.setHomeActionContentDescription("返回游戏库");
 			actionBar.setTitle(folder.getName());
 			actionBar.setDisplayHomeAsUpEnabled(true);
 		}
@@ -640,6 +647,13 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	@Override
 	public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
 		menuInflater.inflate(R.menu.main, menu);
+		actions = menu;
+		for (int i = 0; i < menu.size(); i++) {
+			MenuItem item = menu.getItem(i);
+			int id = item.getItemId();
+			if (id != R.id.action_search && id != R.id.dds_library && id != R.id.action_view
+					&& id != R.id.action_sort) item.setVisible(false);
+		}
 		MenuItem searchItem = menu.findItem(R.id.action_search);
 		searchView = (SearchView) searchItem.getActionView();
 		searchViewDisposable = Observable.create((ObservableOnSubscribe<String>) emitter ->
@@ -668,14 +682,32 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 
 	@Override
 	public void onPrepareMenu(@NonNull Menu menu) {
-		MenuItem item = menu.findItem(R.id.action_new_folder);
-		if (item != null) {
-			item.setVisible(folderId == 0);
-		}
-		MenuItem selectItem = menu.findItem(R.id.action_select);
-		if (selectItem != null) {
-			selectItem.setVisible(adapter.hasApps());
-		}
+		actions = menu;
+	}
+
+	private void command(int icon, String title, int id) {
+		sidebar.item(icon, title, () -> onMenuItemSelected(actions.findItem(id)));
+	}
+
+	private void showLibraryMenu() {
+		if (actions == null || sidebar != null && sidebar.isShowing()) return;
+		sidebar = new DdsSidebar(requireActivity(), "J2ME  /  DDS", "游戏库");
+		sidebar.group("导入游戏");
+		sidebar.item(R.drawable.ic_setting_import, "导入整个目录", directory::open);
+		sidebar.item(R.drawable.ic_folder, "更换游戏目录", directory::choose);
+		sidebar.item(R.drawable.ic_add_white, "从文件安装", () -> binding.floatingActionButton.performClick());
+		sidebar.group("整理游戏");
+		if (adapter.hasApps()) command(R.drawable.ic_action_select, "多选游戏", R.id.action_select);
+		command(R.drawable.ic_add_preset, "新建文件夹", R.id.action_new_folder);
+		command(R.drawable.ic_action_sort, "游戏排序", R.id.action_sort);
+		sidebar.group("模拟器");
+		command(R.drawable.ic_baseline_tune_24, "模拟器设置", R.id.action_settings);
+		command(R.drawable.ic_list, "配置方案", R.id.action_profiles);
+		command(R.drawable.ic_setting_message, "使用帮助", R.id.action_help);
+		command(R.drawable.ic_setting_export, "保存日志", R.id.action_save_log);
+		command(R.drawable.dds_info, "关于模拟器", R.id.action_about);
+		command(R.drawable.dds_exit, "退出应用", R.id.action_exit_app);
+		sidebar.show();
 	}
 
 	@SuppressLint("NotifyDataSetChanged")
@@ -692,9 +724,8 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		} else if (itemId == android.R.id.home) {
 			if (folderId != 0) {
 				openFolder(null);
-				return true;
-			}
-			return false;
+			} else showLibraryMenu();
+			return true;
 		} else if (itemId == R.id.action_select) {
 			startSelectionMode(null);
 		} else if (itemId == R.id.action_new_folder) {
@@ -819,6 +850,8 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	@Override
 	public void onDestroyView() {
 		directory.close();
+		if (sidebar != null) sidebar.dismiss();
+		actions = null;
 		if (actionMode != null) {
 			actionMode.finish();
 		}

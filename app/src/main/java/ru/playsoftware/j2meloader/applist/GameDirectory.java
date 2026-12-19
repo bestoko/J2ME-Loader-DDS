@@ -1,6 +1,7 @@
 package ru.playsoftware.j2meloader.applist;
 
 import android.content.ContentResolver;
+import ru.woesss.j2me.installer.BatchInstallerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -113,13 +114,28 @@ final class GameDirectory {
 
 	private void show(String folder, ArrayList<Entry> games) {
 		close();
-		AlertDialog.Builder builder = new AlertDialog.Builder(owner.requireContext())
-				.setNeutralButton("更换目录", (d,w) -> choose()).setNegativeButton("关闭", null);
 		if (games == null || games.isEmpty()) {
-			dialog = builder.setTitle(folder).setMessage(games == null ? "目录无法读取，请检查 SD 卡或重新授权" :
+			dialog = new AlertDialog.Builder(owner.requireContext())
+					.setNeutralButton("更换目录", (d,w) -> choose()).setNegativeButton("关闭", null)
+					.setTitle(folder).setMessage(games == null ? "目录无法读取，请检查 SD 卡或重新授权" :
 					"目录中没有 JAR 文件，请选择直接存放游戏的文件夹").show();
 			return;
 		}
+		dialog = new AlertDialog.Builder(owner.requireContext())
+				.setTitle("导入目录中的全部游戏？")
+				.setMessage(folder + "\n\n找到 " + games.size() + " 个 JAR 文件。已安装的游戏将跳过，原文件和存档不变。\n\n大量游戏需要较长时间，可中途停止。")
+				.setPositiveButton("全部导入", (d,w) -> {
+					java.util.LinkedHashMap<Uri,String> sources = new java.util.LinkedHashMap<>();
+					for (Entry game : games) sources.put(game.uri, game.name);
+					BatchInstallerDialog.fromDirectory(sources).show(owner.getParentFragmentManager(), "installer");
+				})
+				.setNeutralButton("挑选游戏", (d,w) -> browse(folder, games))
+				.setNegativeButton("取消", null).show();
+	}
+
+	private void browse(String folder, ArrayList<Entry> games) {
+		AlertDialog.Builder builder = new AlertDialog.Builder(owner.requireContext())
+				.setNeutralButton("更换目录", (d,w) -> choose()).setNegativeButton("关闭", null);
 		EditText search = new EditText(owner.requireContext());
 		search.setHint("搜索 " + games.size() + " 个游戏 · " + folder);
 		search.setSingleLine();

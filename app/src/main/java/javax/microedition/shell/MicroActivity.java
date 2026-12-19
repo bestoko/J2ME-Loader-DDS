@@ -29,6 +29,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Color;
+import ru.playsoftware.j2meloader.DdsSidebar;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -116,6 +117,7 @@ public class MicroActivity extends AppCompatActivity {
 	private int statusBarInset;
 	private int toolbarHeight;
 	private DdsPad pad;
+	private DdsSidebar sidebar;
 	private QuickState quickState;
 	private int menuKey;
 	private boolean keyphone;
@@ -475,6 +477,27 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public void openOptionsMenu() {
+		if (pad != null && current instanceof Canvas game) {
+			if (sidebar != null && sidebar.isShowing()) {
+				sidebar.dismiss();
+				return;
+			}
+			pad.releaseAll();
+			sidebar = new DdsSidebar(this, "正在游玩", appName);
+			sidebar.item(R.drawable.dds_play, "返回游戏", () -> {});
+			sidebar.group("游戏进度");
+			sidebar.item(R.drawable.dds_save, "即时存档（实验）", () -> quickState.request(game, false));
+			sidebar.item(R.drawable.ic_setting_backup, "即时读档", quickState.exists() ? () -> quickState.request(game, true) : null);
+			sidebar.group("游戏工具");
+			sidebar.item(R.drawable.ic_action_screenshot, "截取画面", this::takeScreenshot);
+			sidebar.item(R.drawable.ic_baseline_tune_24, "帧率限制", this::showLimitFpsDialog);
+			sidebar.item(R.drawable.ic_action_keyboard, "系统键盘", () -> inputMethodManager.toggleSoftInputFromWindow(
+					binding.displayableContainer.getWindowToken(), InputMethodManager.SHOW_FORCED, 0));
+			sidebar.item(R.drawable.ic_setting_export, "保存日志", this::saveLog);
+			sidebar.item(R.drawable.dds_exit, "退出游戏", this::showExitConfirmation);
+			sidebar.show();
+			return;
+		}
 		if (!actionBarEnabled && current instanceof Canvas) {
 			showSystemUI();
 		}
@@ -775,6 +798,7 @@ public class MicroActivity extends AppCompatActivity {
 
 		@Override
 		public void process() {
+			if (sidebar != null) sidebar.dismiss();
 			closeOptionsMenu();
 			if (pad != null) pad.releaseAll();
 			if (current != null) {
@@ -821,6 +845,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	protected void onDestroy() {
+		if (sidebar != null) sidebar.dismiss();
 		if (pad != null) pad.dismiss();
 		// Stop the MIDlet thread explicitly (fixes stuck audio)
 		MidletThread.destroyApp();
