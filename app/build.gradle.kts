@@ -17,7 +17,8 @@ android {
     namespace = "ru.playsoftware.j2meloader"
 
     defaultConfig {
-        applicationId = "ru.playsoftware.j2meloader"
+        applicationId = "ru.playsoftware.j2meloader.dds"
+        ndk { abiFilters += "arm64-v8a" }
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 103
@@ -161,7 +162,7 @@ androidComponents {
         if (variant.buildType == "debug" && variant.flavorName != "midlet") {
             variant.resValues.put(
                 variant.makeResValueKey("string", "app_name"),
-                ResValue("JL-Debug", null),
+                ResValue("J2ME DDS", null),
             )
         }
         val baseName = if (variant.flavorName == "midlet") {

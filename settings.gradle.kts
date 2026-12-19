@@ -21,5 +21,5 @@ dependencyResolutionManagement {
         maven { url = uri("https://jitpack.io") }
     }
 }
-rootProject.name = "J2ME Loader"
+rootProject.name = "J2ME Loader DDS"
 include(":app", ":dexlib")

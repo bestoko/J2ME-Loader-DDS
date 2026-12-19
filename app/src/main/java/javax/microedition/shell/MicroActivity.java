@@ -115,6 +115,7 @@ public class MicroActivity extends AppCompatActivity {
 	private InputMethodManager inputMethodManager;
 	private int statusBarInset;
 	private int toolbarHeight;
+	private DdsPad pad;
 	private int menuKey;
 	private boolean keyphone;
 	private String appPath;
@@ -190,7 +191,12 @@ public class MicroActivity extends AppCompatActivity {
 			finish();
 			return;
 		}
-		microLoader.applyConfiguration();
+		pad = DdsPad.open(this);
+		if (pad != null) {
+			actionBarEnabled = false;
+			statusBarEnabled = false;
+		}
+		microLoader.applyConfiguration(pad != null);
 		VirtualKeyboard vk = ContextHolder.getVk();
 		int orientation = microLoader.getOrientation();
 		if (vk != null) {
@@ -225,6 +231,7 @@ public class MicroActivity extends AppCompatActivity {
 	@Override
 	public void onResume() {
 		super.onResume();
+		if (pad != null) pad.resumePad();
 		visible = true;
 		if (!pauseSuppressed) {
 			MidletThread.resumeApp();
@@ -233,6 +240,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public void onPause() {
+		if (pad != null) pad.pausePad();
 		hideSoftInput();
 		if (!pauseSuppressed && !pauseDisabled) {
 			visible = false;
@@ -258,6 +266,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	@SuppressLint("SourceLockedOrientationActivity")
 	private void setOrientation(int orientation) {
+		if (pad != null) orientation = ORIENTATION_LANDSCAPE;
 		switch (orientation) {
 			case ORIENTATION_AUTO:
 				setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
@@ -529,6 +538,8 @@ public class MicroActivity extends AppCompatActivity {
 	public boolean onPrepareOptionsMenu(Menu menu) {
 		if (current instanceof Canvas) {
 			menu.setGroupVisible(R.id.action_group_canvas, true);
+			menu.findItem(R.id.action_submenu_vk).setVisible(ContextHolder.getVk() != null);
+			menu.findItem(R.id.action_lock_orientation).setVisible(pad == null);
 			VirtualKeyboard vk = ContextHolder.getVk();
 			if (vk != null) {
 				boolean visible = vk.getLayoutEditMode() != VirtualKeyboard.LAYOUT_EOF;
@@ -753,6 +764,7 @@ public class MicroActivity extends AppCompatActivity {
 		@Override
 		public void process() {
 			closeOptionsMenu();
+			if (pad != null) pad.releaseAll();
 			if (current != null) {
 				current.clearDisplayableView();
 			}
@@ -788,12 +800,16 @@ public class MicroActivity extends AppCompatActivity {
 			invalidateOptionsMenu();
 			if (next != null) {
 				binding.displayableContainer.addView(next.getDisplayableView());
+				if (pad != null && next instanceof Canvas game) {
+					binding.displayableContainer.addView(new DdsFrame(MicroActivity.this, game));
+				}
 			}
 		}
 	}
 
 	@Override
 	protected void onDestroy() {
+		if (pad != null) pad.dismiss();
 		// Stop the MIDlet thread explicitly (fixes stuck audio)
 		MidletThread.destroyApp();
 		binding = null;

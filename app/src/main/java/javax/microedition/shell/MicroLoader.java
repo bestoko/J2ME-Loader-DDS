@@ -247,10 +247,10 @@ public class MicroLoader {
 		else Canvas.setLimitFps(fps);
 	}
 
-	void applyConfiguration() {
+	void applyConfiguration(boolean dualScreen) {
 		try {
 			// Apply configuration to the launching MIDlet
-			if (params.showKeyboard) {
+			if (!dualScreen && params.showKeyboard) {
 				ContextHolder.setVk(new VirtualKeyboard(params));
 			} else {
 				ContextHolder.setVk(null);
@@ -276,7 +276,11 @@ public class MicroLoader {
 			int screenHeight = params.screenHeight;
 			Displayable.setVirtualSize(screenWidth, screenHeight);
 			Canvas.setBackgroundColor(params.screenBackgroundColor);
-			Canvas.setScale(params.screenGravity, params.screenScaleType, params.screenScaleRatio);
+			if (dualScreen) {
+				Canvas.setScale(2, 1, 100); // Center and fit without distortion.
+			} else {
+				Canvas.setScale(params.screenGravity, params.screenScaleType, params.screenScaleRatio);
+			}
 			Canvas.setFilterBitmap(params.screenFilter);
 			EventQueue.setImmediate(params.immediateMode);
 			Canvas.setGraphicsMode(params.graphicsMode, params.parallelRedrawScreen);
