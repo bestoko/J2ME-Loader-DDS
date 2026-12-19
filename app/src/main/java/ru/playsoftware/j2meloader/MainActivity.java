@@ -49,7 +49,12 @@ import static ru.playsoftware.j2meloader.util.Constants.PREF_EMULATOR_DIR;
 import static ru.playsoftware.j2meloader.util.Constants.PREF_STORAGE_WARNING_SHOWN;
 import static ru.playsoftware.j2meloader.util.Constants.PREF_TOOLBAR;
 
-public class MainActivity extends BaseActivity {
+public class MainActivity extends BaseActivity implements DdsDialogs.Host {
+	@Override public android.app.Presentation lowerWindow() {
+		return getSupportFragmentManager().findFragmentById(R.id.container) instanceof AppsListFragment library
+				? library.lowerWindow() : null;
+	}
+
 	private static final String[] STORAGE_PERMISSIONS = {Manifest.permission.WRITE_EXTERNAL_STORAGE};
 
 	private final ActivityResultLauncher<String[]> permissionsLauncher = registerForActivityResult(
@@ -60,6 +65,38 @@ public class MainActivity extends BaseActivity {
 			this::onPickDirResult);
 
 	private SharedPreferences preferences;
+	@Override public void startActivityForResult(Intent intent, int requestCode, @Nullable Bundle options) {
+		android.view.Display display = DdsPanel.lowerDisplay(this);
+		if (display != null && android.os.Build.VERSION.SDK_INT >= 26 &&
+				(Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()) ||
+				Intent.ACTION_OPEN_DOCUMENT_TREE.equals(intent.getAction()))) {
+			android.os.ResultReceiver reply = new android.os.ResultReceiver(new android.os.Handler(getMainLooper())) {
+				@Override protected void onReceiveResult(int code, Bundle result) {
+					if (isDestroyed() || isFinishing()) return;
+					setPickerVisible(false);
+					MainActivity.this.onActivityResult(requestCode, code, result.getParcelable("data"));
+				}
+			};
+			Intent bridge = new Intent(this, LowerPickerActivity.class)
+					.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+					.putExtra("picker", intent).putExtra("reply", reply);
+			setPickerVisible(true);
+			try {
+				startActivity(bridge, android.app.ActivityOptions.makeBasic()
+						.setLaunchDisplayId(display.getDisplayId()).toBundle());
+				return;
+			} catch (SecurityException | IllegalArgumentException | android.content.ActivityNotFoundException e) {
+				setPickerVisible(false);
+			}
+		}
+		super.startActivityForResult(intent, requestCode, options);
+	}
+
+	private void setPickerVisible(boolean visible) {
+		if (getSupportFragmentManager().findFragmentById(R.id.container) instanceof AppsListFragment library)
+			library.setPickerVisible(visible);
+	}
+
 	private AppListModel appListModel;
 
 	@Override

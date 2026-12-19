@@ -44,6 +44,9 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="33"
         tools:ignore="RtlEnabled">
+        <activity android:name=".LowerPickerActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.picker"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"

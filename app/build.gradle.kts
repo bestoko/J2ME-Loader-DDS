@@ -21,8 +21,8 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 103
-        versionName = "1.9.1"
+        versionCode = 104
+        versionName = "1.9.1-dds.1"
         resValue("string", "app_name", rootProject.name)
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -50,9 +50,13 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // Keep the original DDS application ID and local signing identity for
+            // in-place upgrades. The APK itself remains non-debuggable.
+            val ddsUpgrade = providers.gradleProperty("ddsUpgrade").orNull == "true"
+            if (ddsUpgrade) applicationIdSuffix = ".debug"
+            isMinifyEnabled = !ddsUpgrade
+            isShrinkResources = !ddsUpgrade
+            signingConfig = signingConfigs.getByName(if (ddsUpgrade) "debug" else "release")
         }
         debug {
             applicationIdSuffix = ".debug"

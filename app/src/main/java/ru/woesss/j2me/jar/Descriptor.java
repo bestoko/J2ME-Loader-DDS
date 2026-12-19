@@ -78,6 +78,10 @@ public class Descriptor {
 		}
 		if (isJad) {
 			verifyJadAttrs();
+		} else if (attributes.containsKey(MIDLET_N + "1")) {
+			// Some old standalone MIDlets omitted optional catalog metadata.
+			if (getVendor() == null) attributes.put(MIDLET_VENDOR, "未知厂商");
+			if (getVersion() == null) attributes.put(MIDLET_VERSION, "0.0.0");
 		}
 		verify();
 

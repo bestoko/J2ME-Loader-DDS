@@ -299,9 +299,16 @@ public abstract class Canvas extends Displayable {
 		if (action != MotionEvent.ACTION_MOVE) {
 			return false;
 		}
-		return setGamepadAxisMask(KeyMapper.getRightStickMask(event) |
+		setGamepadAxisMask(KeyMapper.getRightStickMask(event) |
 				KeyMapper.getLeftStickMask(event) |
 				KeyMapper.getTriggerMask(event));
+		// Consume unchanged samples too: ViewRoot otherwise synthesizes a second
+		// D-pad stream, whose releases may be lost when one axis recenters.
+		return true;
+	}
+
+	public void releaseGamepadAxes() {
+		setGamepadAxisMask(0);
 	}
 
 	private boolean setGamepadAxisMask(int mask) {

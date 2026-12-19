@@ -187,6 +187,21 @@ public class MicroLoader {
 			IllegalAccessException, NoSuchMethodException, InvocationTargetException, IOException {
 		if (BuildConfig.FULL_EMULATOR) {
 			File dexSource = new File(appDir, Config.MIDLET_DEX_FILE);
+			if (!dexSource.isFile()) {
+				// Directory imports keep the original JAR. Publish only a complete dex.
+				File jar = new File(appDir, Config.MIDLET_RES_FILE);
+				File temp = new File(appDir, "pending.dex");
+				try {
+					if (temp.exists() && !temp.delete()) throw new IOException("Cannot clear pending dex");
+					com.android.dx.command.dexer.Main.main(new String[]{"--no-optimize", "--core-library",
+							"--output=" + temp.getAbsolutePath(), jar.getAbsolutePath()});
+					if (temp.length() == 0 || !temp.renameTo(dexSource)) throw new IOException("无法保存游戏缓存");
+				} catch (Exception | LinkageError e) {
+					throw new IOException("首次启动转换失败，请检查 JAR 文件", e);
+				} finally {
+					if (temp.exists()) temp.delete();
+				}
+			}
 			File codeCacheDir = ContextCompat.getCodeCacheDir(context);
 			File dexOptDir = new File(codeCacheDir, Config.DEX_OPT_CACHE_DIR);
 			if (dexOptDir.exists()) {

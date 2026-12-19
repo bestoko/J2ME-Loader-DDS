@@ -111,7 +111,7 @@ public class InstallerDialog extends DialogFragment {
 	@Override
 	public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
 		binding = DialogInstallerBinding.inflate(LayoutInflater.from(getContext()));
-		mDialog = new AlertDialog.Builder(requireActivity(), getTheme())
+		mDialog = ru.playsoftware.j2meloader.DdsDialogs.builder(requireActivity())
 				.setIcon(R.mipmap.ic_launcher)
 				.setView(binding.getRoot())
 				.setTitle("安装游戏")

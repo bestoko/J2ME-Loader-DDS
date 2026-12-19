@@ -42,7 +42,7 @@ public class HelpDialogFragment extends DialogFragment {
 		int paddingHorizontal = (int) (density * 20);
 		int paddingVertical = (int) (density * 14);
 		tv.setPadding(paddingHorizontal, paddingVertical, paddingHorizontal, paddingVertical);
-		AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+		AlertDialog.Builder builder = ru.playsoftware.j2meloader.DdsDialogs.builder(activity);
 		builder.setTitle(R.string.help)
 				.setIcon(R.mipmap.ic_launcher)
 				.setView(tv);

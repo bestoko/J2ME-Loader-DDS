@@ -50,7 +50,7 @@ public class AppUtils {
 				continue;
 			}
 			File dex = new File(appFolder, Config.MIDLET_DEX_FILE);
-			if (!dex.isFile()) {
+			if (!dex.isFile() && !new File(appFolder, Config.MIDLET_RES_FILE).isFile()) {
 				FileUtils.deleteDirectory(appFolder);
 				continue;
 			}
@@ -92,7 +92,7 @@ public class AppUtils {
 				continue;
 			}
 			File dex = new File(appDir, Config.MIDLET_DEX_FILE);
-			if (!dex.isFile()) {
+			if (!dex.isFile() && !new File(appDir, Config.MIDLET_RES_FILE).isFile()) {
 				FileUtils.deleteDirectory(appDir);
 				continue;
 			}

@@ -352,7 +352,7 @@ public class AppInstaller {
 		emitter.onSuccess(STATUS_SUCCESS);
 	}
 
-	private Descriptor loadManifest(File jar) throws IOException {
+	static Descriptor loadManifest(File jar) throws IOException {
 		try (ZipFile zip = new ZipFile(jar)) {
 			FileHeader manifest = zip.getFileHeader(JarFile.MANIFEST_NAME);
 			if (manifest == null) {

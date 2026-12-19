@@ -61,6 +61,7 @@ public class BatchInstallerDialog extends DialogFragment {
 	private final List<String> failedNames = new ArrayList<>();
 	private final Map<Uri, String> uriNames = new HashMap<>();
 	private boolean directory;
+	private DirectoryImport bulk;
 	private boolean stop;
 	private int skipped;
 	private boolean started;
@@ -115,7 +116,7 @@ public class BatchInstallerDialog extends DialogFragment {
 	@Override
 	public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
 		binding = DialogInstallerBinding.inflate(LayoutInflater.from(getContext()));
-		mDialog = new AlertDialog.Builder(requireActivity(), getTheme())
+		mDialog = ru.playsoftware.j2meloader.DdsDialogs.builder(requireActivity())
 				.setIcon(R.mipmap.ic_launcher)
 				.setView(binding.getRoot())
 				.setTitle(directory ? "导入游戏" : "批量安装游戏")
@@ -128,6 +129,7 @@ public class BatchInstallerDialog extends DialogFragment {
 
 	@Override
 	public void onDestroyView() {
+		if (bulk != null) bulk.stop = true;
 		super.onDestroyView();
 		binding = null;
 	}
@@ -149,13 +151,41 @@ public class BatchInstallerDialog extends DialogFragment {
 		btnClose = mDialog.getButton(DialogInterface.BUTTON_NEGATIVE);
 		if (directory) {
 			total = uriQueue.size();
+			showProgress();
+			mDialog.setMessage("并行读取游戏，首次启动时转换");
+			binding.installationStatus.setText(getString(R.string.install_multiple_progress, 0, total));
+			android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+			bulk = new DirectoryImport(requireContext().getApplicationContext(), appRepository, uriQueue, uriNames,
+					(done, added, ignored, failed) -> ui.post(() -> {
+						if (binding == null) return;
+						mDialog.setMessage("已导入 " + added + "　跳过 " + ignored + "　失败 " + failed);
+						binding.installationStatus.setText(getString(R.string.install_multiple_progress, done, total));
+					}));
 			btnClose.setText("停止导入");
 			btnClose.setOnClickListener(v -> {
-				stop = true;
+				bulk.stop = true;
 				btnClose.setEnabled(false);
 				btnClose.setText("正在停止…");
 			});
-			nextFile();
+			new Thread(() -> {
+				try {
+					bulk.run();
+				} catch (Exception e) {
+					android.util.Log.e("DdsImport", "Batch interrupted", e);
+					bulk.reason = "导入中断，请检查存储空间和目录权限";
+					bulk.stop = true;
+				}
+				ui.post(() -> {
+					if (binding == null || !isAdded()) return;
+					processed = bulk.done;
+					installed = bulk.added;
+					skipped = bulk.skipped;
+					stop = bulk.stop;
+					failedNames.addAll(bulk.failures);
+					onFinished();
+					if (bulk.reason != null) mDialog.setTitle(bulk.reason);
+				});
+			}, "DDS-import").start();
 			return;
 		}
 		if (getArguments() == null) {
@@ -183,21 +213,12 @@ public class BatchInstallerDialog extends DialogFragment {
 
 	private void nextFile() {
 		if (!isAdded() || binding == null) return;
-		if (directory && installer != null) installer.clearCache();
-		if (stop || uriQueue.isEmpty()) {
+		if (uriQueue.isEmpty()) {
 			onFinished();
 			return;
 		}
-		if (!directory && installer != null) {
-			installer.clearCache();
-		}
-		Uri uri = uriQueue.remove(0);
-		if (directory && requireContext().getFilesDir().getUsableSpace() < 256L * 1024 * 1024) {
-			stop = true;
-			onFinished();
-			mDialog.setTitle("剩余空间不足，导入已停止");
-			return;
-		}
+		if (installer != null) installer.clearCache();
+		Uri uri = uriQueue.removeFirst();
 		processed++;
 		jarAttempted = false;
 		currentSourceName = uriNames.get(uri);
@@ -219,7 +240,7 @@ public class BatchInstallerDialog extends DialogFragment {
 			return;
 		}
 		Descriptor nd = installer.getNewDescriptor();
-		if (nd != null && !directory) {
+		if (nd != null) {
 			mDialog.setMessage(nd.getInfo(requireActivity()));
 		}
 		switch (status) {
@@ -228,19 +249,13 @@ public class BatchInstallerDialog extends DialogFragment {
 				nextFile();
 				return;
 			case AppInstaller.STATUS_NEW:
-				if (directory && installer.getJar() == null) failCurrentFile();
-				else convert();
-				return;
 			case AppInstaller.STATUS_OLDEST:
 			case AppInstaller.STATUS_EQUAL:
 			case AppInstaller.STATUS_NEWEST:
-				if (directory) {
-					skipped++;
-					nextFile();
-				} else convert();
+				convert();
 				return;
 			default:
-				if (!directory && (status == AppInstaller.STATUS_NEED_JAD || status == AppInstaller.STATUS_UNMATCHED)
+				if ((status == AppInstaller.STATUS_NEED_JAD || status == AppInstaller.STATUS_UNMATCHED)
 						&& installFromSelectedJar()) {
 					return;
 				}
@@ -309,7 +324,7 @@ public class BatchInstallerDialog extends DialogFragment {
 			info.append(getString(R.string.warn_install_from_net));
 			mDialog.setMessage(info);
 		}
-		if (!directory) binding.installationStatus.setText(R.string.converting_wait);
+		binding.installationStatus.setText(R.string.converting_wait);
 		showProgress();
 		Disposable disposable = Single.create(installer::install)
 				.subscribeOn(Schedulers.computation())
@@ -329,7 +344,7 @@ public class BatchInstallerDialog extends DialogFragment {
 	private void addFailedName() {
 		String name = currentSourceName;
 		Descriptor nd = installer.getNewDescriptor();
-		if (!directory && nd != null && nd.getName() != null && !nd.getName().isEmpty()) {
+		if (nd != null && nd.getName() != null && !nd.getName().isEmpty()) {
 			name = nd.getName();
 		}
 		failedNames.add(name);

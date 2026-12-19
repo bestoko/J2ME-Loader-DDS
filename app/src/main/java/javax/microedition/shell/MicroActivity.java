@@ -98,7 +98,9 @@ import ru.playsoftware.j2meloader.databinding.ActivityMicroBinding;
 import ru.playsoftware.j2meloader.util.Constants;
 import ru.playsoftware.j2meloader.util.LogUtils;
 
-public class MicroActivity extends AppCompatActivity {
+public class MicroActivity extends AppCompatActivity implements ru.playsoftware.j2meloader.DdsDialogs.Host {
+	@Override public android.app.Presentation lowerWindow() { return pad; }
+
 	private static final int ORIENTATION_DEFAULT = 0;
 	private static final int ORIENTATION_AUTO = 1;
 	private static final int ORIENTATION_PORTRAIT = 2;
@@ -243,6 +245,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public void onPause() {
+		if (current instanceof Canvas game) game.releaseGamepadAxes();
 		if (pad != null) pad.pausePad();
 		hideSoftInput();
 		if (!pauseSuppressed && !pauseDisabled) {
@@ -262,6 +265,10 @@ public class MicroActivity extends AppCompatActivity {
 	@Override
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
+		if (!hasFocus) {
+			if (current instanceof Canvas game) game.releaseGamepadAxes();
+			if (pad != null) pad.releaseAll();
+		}
 		if (hasFocus && current instanceof Canvas) {
 			hideSystemUI();
 		}
@@ -425,7 +432,7 @@ public class MicroActivity extends AppCompatActivity {
 	}
 
 	public void showExitConfirmation() {
-		AlertDialog.Builder alertBuilder = new AlertDialog.Builder(this);
+		AlertDialog.Builder alertBuilder = ru.playsoftware.j2meloader.DdsDialogs.builder(this);
 		alertBuilder.setTitle(R.string.CONFIRMATION_REQUIRED)
 				.setMessage(R.string.FORCE_CLOSE_CONFIRMATION)
 				.setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -439,6 +446,12 @@ public class MicroActivity extends AppCompatActivity {
 				})
 				.setNegativeButton(android.R.string.cancel, null);
 		alertBuilder.create().show();
+	}
+
+	@Override
+	public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+		if (current instanceof Canvas game && game.handleGamepadMotionEvent(event)) return true;
+		return super.dispatchGenericMotionEvent(event);
 	}
 
 	@Override
@@ -758,7 +771,7 @@ public class MicroActivity extends AppCompatActivity {
 		int paddingVertical = (int) (density * 16);
 		int paddingHorizontal = (int) (density * 8);
 		editText.setPadding(paddingHorizontal, paddingVertical, paddingHorizontal, paddingVertical);
-		new AlertDialog.Builder(this)
+		ru.playsoftware.j2meloader.DdsDialogs.builder(this)
 				.setTitle(R.string.PREF_LIMIT_FPS)
 				.setView(linearLayout)
 				.setPositiveButton(android.R.string.ok, (d, w) -> {
@@ -812,6 +825,7 @@ public class MicroActivity extends AppCompatActivity {
 			closeOptionsMenu();
 			if (pad != null) pad.releaseAll();
 			if (current != null) {
+				if (current instanceof Canvas oldGame) oldGame.releaseGamepadAxes();
 				current.clearDisplayableView();
 			}
 			if (next instanceof Alert) {

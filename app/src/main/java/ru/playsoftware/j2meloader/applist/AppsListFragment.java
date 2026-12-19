@@ -117,6 +117,18 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	private Menu actions;
 	private DdsSidebar sidebar;
 	private Presentation lower;
+	public Presentation lowerWindow() { return lower; }
+	private boolean pickerVisible;
+	public void setPickerVisible(boolean visible) {
+		pickerVisible = visible;
+		if (lower == null) return;
+		if (visible) lower.hide();
+		else if (lower.getDisplay().isValid()) {
+			lower.show();
+			refreshControls();
+		}
+	}
+
 	private DdsPanel panel;
 	private int gameCount;
 	private final GameDirectory directory = new GameDirectory(this, uri -> onPickFileResult(java.util.Collections.singletonList(uri)));
@@ -175,7 +187,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 				actionMode = null;
 			}
 			adapter.stopSelection();
-			showControls();
+			refreshControls();
 			if (binding != null) {
 				binding.floatingActionButton.show();
 			}
@@ -202,7 +214,8 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		});
 		try {
 			screen.show();
-			showControls();
+			if (pickerVisible) screen.hide();
+			refreshControls();
 			updateActionBar();
 		} catch (WindowManager.InvalidDisplayException ignored) {
 			lower = null;
@@ -223,7 +236,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		if (item != null) onMenuItemSelected(item);
 	}
 
-	private void showControls() {
+	void refreshControls() {
 		if (lower == null || binding == null) return;
 		panel = new DdsPanel(lower.getContext(), requireActivity(), "游戏库", libraryDetail(), 0);
 		panel.headerAction(R.drawable.dds_exit, "退出应用", true, () -> invoke(R.id.action_exit_app));
@@ -235,7 +248,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		panel.item(R.drawable.ic_action_select, actionMode == null ? "多选游戏" : "结束多选", () -> {
 			if (adapter.hasApps() && actionMode == null) {
 				invoke(R.id.action_select);
-				showControls();
+				refreshControls();
 			}
 			else if (actionMode != null) actionMode.finish();
 		});
@@ -424,7 +437,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		int paddingVertical = (int) (density * 16);
 		int paddingHorizontal = (int) (density * 8);
 		editText.setPadding(paddingHorizontal, paddingVertical, paddingHorizontal, paddingVertical);
-		AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+		AlertDialog.Builder builder = ru.playsoftware.j2meloader.DdsDialogs.builder(activity)
 				.setTitle(titleRes)
 				.setView(linearLayout)
 				.setPositiveButton(android.R.string.ok, (dialogInterface, i) -> {
@@ -643,7 +656,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 			searchView.setIconified(true);
 		}
 		adapter.setFolderId(id);
-		showControls();
+		refreshControls();
 		adapter.getFilter().filter(null);
 		updateActionBar();
 	}
@@ -868,7 +881,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 	private void showSortDialog() {
 		int variant = preferences.getInt(PREF_APP_SORT, 0);
 		FragmentActivity activity = requireActivity();
-		AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+		AlertDialog.Builder builder = ru.playsoftware.j2meloader.DdsDialogs.builder(activity)
 				.setTitle(R.string.pref_app_sort_title)
 				.setAdapter(new SortAdapter(activity, variant), (d, v) -> setSort(v));
 		builder.show();
@@ -898,7 +911,7 @@ public class AppsListFragment extends Fragment implements MenuProvider {
 		if (folderId != 0 && getFolder(folderId) == null) {
 			folderId = 0;
 			adapter.setFolderId(0);
-			showControls();
+			refreshControls();
 		}
 		updateActionBar();
 	}

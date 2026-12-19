@@ -49,7 +49,7 @@ final class QuickState {
 			return;
 		}
 		String date = DateFormat.getDateTimeInstance().format(new Date(slot.getBaseFile().lastModified()));
-		new AlertDialog.Builder(host).setTitle(load ? "读取即时存档" : "覆盖即时存档")
+		ru.playsoftware.j2meloader.DdsDialogs.builder(host).setTitle(load ? "读取即时存档" : "覆盖即时存档")
 				.setMessage(date + (load ? "\n请先进入存档时的关卡。读档将替换当前进度，部分游戏可能无法恢复。" : "\n替换该游戏上次保存的进度？"))
 				.setNegativeButton("取消", null)
 				.setPositiveButton(load ? "读档" : "覆盖", (d,w) -> start(game, load)).show();

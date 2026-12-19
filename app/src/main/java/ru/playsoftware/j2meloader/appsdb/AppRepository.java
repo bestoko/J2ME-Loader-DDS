@@ -107,6 +107,10 @@ public class AppRepository implements SharedPreferences.OnSharedPreferenceChange
 		execute(appItemDao.insert(item));
 	}
 
+	public void insertImported(List<AppItem> items) {
+		appItemDao.insert(items).blockingAwait();
+	}
+
 	public void insert(List<AppItem> items) {
 		execute(appItemDao.insert(items));
 	}

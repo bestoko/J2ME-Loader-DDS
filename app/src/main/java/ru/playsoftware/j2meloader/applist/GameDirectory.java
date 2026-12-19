@@ -46,6 +46,7 @@ final class GameDirectory {
 			}
 			Uri old = tree();
 			prefs().edit().putString(TREE, uri.toString()).apply();
+			if (owner instanceof AppsListFragment list) list.refreshControls();
 			if (old != null && !old.equals(uri)) {
 				try {
 					resolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -93,7 +94,7 @@ final class GameDirectory {
 		int request = generation;
 		ContentResolver resolver = owner.requireContext().getContentResolver();
 		String folder = DocumentsContract.getTreeDocumentId(root);
-		dialog = new AlertDialog.Builder(owner.requireContext()).setMessage("正在读取 " + folder)
+		dialog = ru.playsoftware.j2meloader.DdsDialogs.builder(owner.requireActivity()).setMessage("正在读取 " + folder)
 				.setOnCancelListener(d -> generation++).show();
 		new Thread(() -> {
 			ArrayList<Entry> games = new ArrayList<>();
@@ -122,15 +123,15 @@ final class GameDirectory {
 	private void show(String folder, ArrayList<Entry> games) {
 		close();
 		if (games == null || games.isEmpty()) {
-			dialog = new AlertDialog.Builder(owner.requireContext())
+			dialog = ru.playsoftware.j2meloader.DdsDialogs.builder(owner.requireActivity())
 					.setNeutralButton("更换目录", (d,w) -> choose()).setNegativeButton("关闭", null)
 					.setTitle(folder).setMessage(games == null ? "目录无法读取，请检查 SD 卡或重新授权" :
 					"目录中没有 JAR 文件，请选择直接存放游戏的文件夹").show();
 			return;
 		}
-		dialog = new AlertDialog.Builder(owner.requireContext())
+		dialog = ru.playsoftware.j2meloader.DdsDialogs.builder(owner.requireActivity())
 				.setTitle("导入目录中的全部游戏？")
-				.setMessage(folder + "\n\n找到 " + games.size() + " 个 JAR 文件。已安装的游戏将跳过，原文件和存档不变。\n\n大量游戏需要较长时间，可中途停止。")
+				.setMessage(folder + "\n\n找到 " + games.size() + " 个 JAR 文件。已安装的游戏将跳过，原文件和存档不变。\n\n并行导入，可中途停止。首次启动游戏时会自动转换并缓存。")
 				.setPositiveButton("全部导入", (d,w) -> {
 					java.util.LinkedHashMap<Uri,String> sources = new java.util.LinkedHashMap<>();
 					for (Entry game : games) sources.put(game.uri, game.name);
@@ -141,7 +142,7 @@ final class GameDirectory {
 	}
 
 	private void browse(String folder, ArrayList<Entry> games) {
-		AlertDialog.Builder builder = new AlertDialog.Builder(owner.requireContext())
+		AlertDialog.Builder builder = ru.playsoftware.j2meloader.DdsDialogs.builder(owner.requireActivity())
 				.setNeutralButton("更换目录", (d,w) -> choose()).setNegativeButton("关闭", null);
 		EditText search = new EditText(owner.requireContext());
 		search.setHint("搜索 " + games.size() + " 个游戏 · " + folder);
